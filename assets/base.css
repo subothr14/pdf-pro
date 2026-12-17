@@ -1,0 +1,105 @@
+/* pdf-pro base stylesheet. Accent colour comes from --accent. */
+:root { --ink:#1f2933; --muted:#6b7280; --rule:#e5e7eb; --tint:#f3f6fa; }
+
+@page { size: A4; margin: 24mm 20mm 24mm 20mm;
+  @top-left { font: 8.5pt "Inter","Segoe UI","Helvetica Neue",Arial,sans-serif; color: #6b7280;
+              border-bottom: 0.5pt solid #e5e7eb; padding-bottom: 3mm; width: 100%; }
+  @bottom-left { font: 8.5pt "Inter","Segoe UI","Helvetica Neue",Arial,sans-serif; color: #6b7280; }
+  @bottom-right { font: 8.5pt "Inter","Segoe UI","Helvetica Neue",Arial,sans-serif; color: #6b7280; }
+}
+
+html { font: 10.5pt/1.55 "Inter","Segoe UI","Helvetica Neue",Arial,sans-serif; color: var(--ink);
+       -weasy-hyphens: auto; hyphens: manual; }
+body { margin: 0; }
+p { margin: 0 0 3.2mm; orphans: 3; widows: 3; }
+a { color: var(--accent); text-decoration: none; }
+strong { font-weight: 600; }
+
+h1, h2, h3, h4 { break-after: avoid; line-height: 1.25; color: var(--ink); }
+h1 { font-size: 23pt; font-weight: 700; color: var(--accent); margin: 0 0 6mm;
+     padding-bottom: 3mm; border-bottom: 1.2pt solid var(--accent); }
+h2 { font-size: 14.5pt; font-weight: 650; margin: 9mm 0 3mm; color: var(--accent); }
+h3 { font-size: 11.5pt; font-weight: 650; margin: 6mm 0 2mm; }
+h4 { font-size: 10pt; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 5mm 0 1.5mm; }
+
+ul, ol { margin: 0 0 3.5mm; padding-left: 6mm; }
+li { margin-bottom: 1.2mm; }
+li::marker { color: var(--accent); }
+
+blockquote { margin: 4mm 0; padding: 3mm 5mm; background: var(--tint);
+             border-left: 2.2pt solid var(--accent); color: #374151; break-inside: avoid; }
+blockquote p:last-child { margin-bottom: 0; }
+
+code { font: 9pt Consolas,"DejaVu Sans Mono",monospace; background: #f1f3f5; padding: .3mm 1.2mm; border-radius: 1mm; }
+pre { font: 8.8pt/1.45 Consolas,"DejaVu Sans Mono",monospace; background: #f6f8fa; border: .5pt solid var(--rule);
+      border-radius: 1.5mm; padding: 3.5mm 4mm; white-space: pre-wrap; break-inside: avoid; }
+pre code { background: none; padding: 0; }
+
+table { width: 100%; border-collapse: collapse; margin: 4mm 0 5mm; font-size: 9.6pt; }
+thead { display: table-header-group; }
+th { text-align: left; font-weight: 650; color: var(--accent); padding: 2.2mm 2.5mm;
+     border-bottom: 1.2pt solid var(--accent); }
+td { padding: 2mm 2.5mm; border-bottom: .5pt solid var(--rule); vertical-align: top; }
+tr { break-inside: avoid; }
+tbody tr:nth-child(even) td { background: #fafbfc; }
+
+img { max-width: 100%; height: auto; display: block; margin: 4mm auto; break-inside: avoid; }
+hr { border: 0; border-top: .5pt solid var(--rule); margin: 6mm 0; }
+.footnote { font-size: 8.5pt; color: var(--muted); }
+
+/* ---------- cover ---------- */
+.cover { page: cover; break-after: page; }
+.cover .band { height: 14mm; background: var(--accent); }
+.cover .inner { padding: 70mm 24mm 0 24mm; }
+.cover .org { font-size: 11pt; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 10mm; }
+.cover h1.title { font-size: 34pt; line-height: 1.12; border: 0; padding: 0; margin: 0 0 6mm; }
+.cover .subtitle { font-size: 15pt; color: #4b5563; margin: 0 0 22mm; }
+.cover .cmeta { font-size: 10.5pt; color: var(--muted); border-top: 1.2pt solid var(--accent);
+                padding-top: 4mm; display: inline-block; min-width: 70mm; }
+
+/* ---------- contents ---------- */
+.toc { break-after: page; }
+.toc-title { margin-top: 0; }
+.toc ul { list-style: none; padding-left: 0; margin: 0; }
+.toc ul ul { padding-left: 6mm; font-size: 9.8pt; }
+.toc li { margin: 0; padding: 1.4mm 0; }
+.toc a { color: var(--ink); }
+.toc a::after { content: leader(". ") target-counter(attr(href url), page); color: var(--muted); }
+
+/* ---------- templates ---------- */
+.t-report h1:not(.title) { break-before: page; }
+.t-report .toc + h1, .t-report .cover + h1 { break-before: auto; }
+.t-proposal h1:not(.title) { margin-top: 12mm; }
+.t-proposal .cover + h1, .t-proposal .toc + h1 { margin-top: 0; }
+
+/* ---------- letter ---------- */
+.t-letter { font-size: 11pt; }
+.letterhead { border-bottom: 1.2pt solid var(--accent); padding-bottom: 4mm; margin-bottom: 10mm; }
+.lh-org { font-size: 17pt; font-weight: 700; color: var(--accent); }
+.lh-addr { font-size: 9pt; color: var(--muted); margin-top: 1mm; }
+.l-date { margin-bottom: 8mm; color: var(--muted); }
+.l-to { margin-bottom: 8mm; }
+.l-subject { font-weight: 650; margin-bottom: 6mm; }
+.l-sign { margin-top: 12mm; }
+.t-letter h1 { border: 0; font-size: 15pt; }
+
+/* ---------- invoice ---------- */
+.t-invoice { font-size: 10pt; }
+.inv-head { display: flex; justify-content: space-between; align-items: flex-start;
+            border-bottom: 1.2pt solid var(--accent); padding-bottom: 6mm; margin-bottom: 8mm; }
+.inv-from-name { font-size: 16pt; font-weight: 700; color: var(--accent); }
+.inv-addr { color: var(--muted); font-size: 9.5pt; margin-top: 1mm; }
+.inv-title { font-size: 24pt; font-weight: 700; letter-spacing: .08em; color: var(--accent); text-align: right; }
+.inv-meta { width: auto; margin: 3mm 0 0 auto; font-size: 9.5pt; letter-spacing: 0; font-weight: 400; color: var(--ink); }
+.inv-meta td { border: 0; padding: .6mm 0 .6mm 6mm; background: none !important; text-align: right; }
+.inv-meta td:first-child { color: var(--muted); }
+.label { font-size: 8pt; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 1mm; }
+.inv-to { margin-bottom: 8mm; }
+.inv-to-name { font-size: 12pt; font-weight: 650; }
+.inv-items th.r, .inv-items td.r, .inv-totals td.r { text-align: right; }
+.inv-items td:first-child, .inv-items th:first-child { width: 8mm; color: var(--muted); }
+.inv-totals { width: 75mm; margin-left: auto; }
+.inv-totals td { padding: 1.6mm 2.5mm; background: none !important; }
+.inv-totals tr.grand td { border-top: 1.2pt solid var(--accent); border-bottom: 0; font-weight: 700;
+                          font-size: 12pt; color: var(--accent); padding-top: 3mm; }
+.inv-note { margin-top: 8mm; font-size: 9.5pt; color: #374151; break-inside: avoid; }
