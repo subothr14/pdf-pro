@@ -33,8 +33,39 @@ BLOCKED_BLOCKS = re.compile(r"<\s*(script|style)\b.*?<\s*/\s*\1\s*>", re.I | re.
 
 
 def sanitize_markdown(text):
-    """Remove script/style blocks and strip active or external-loading HTML tags."""
+    """Defence in depth: drop script/style blocks and active HTML tags before parsing.
+    Raw HTML is also disabled in the Markdown parser itself (see build_markdown)."""
     return BLOCKED_TAGS.sub("", BLOCKED_BLOCKS.sub("", text))
+
+
+SAFE_LINK = re.compile(r"^(https?:|mailto:|#)", re.I)
+ALLOWED_RESOURCE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ttf", ".otf", ".woff", ".woff2", ".css"}
+MAX_ITEMS = 1000
+
+
+def _safe_markdown_extension():
+    from markdown.extensions import Extension
+    from markdown.treeprocessors import Treeprocessor
+
+    class StripUnsafeLinks(Treeprocessor):
+        def run(self, root):
+            for el in root.iter():
+                if el.tag == "a":
+                    href = (el.get("href") or "").strip()
+                    if href and not SAFE_LINK.match(href):
+                        del el.attrib["href"]
+                elif el.tag == "img":
+                    for k in list(el.attrib):
+                        if k not in ("src", "alt", "title"):
+                            del el.attrib[k]
+
+    class NoRawHtml(Extension):
+        def extendMarkdown(self, md):
+            md.preprocessors.deregister("html_block")
+            md.inlinePatterns.deregister("html")
+            md.treeprocessors.register(StripUnsafeLinks(md), "strip_unsafe_links", 5)
+
+    return NoRawHtml()
 
 
 
@@ -47,7 +78,8 @@ def multiline(s):
 
 
 def css_str(s):
-    s = str(s).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+    s = " ".join(str(s).split())
+    s = s.replace("\\", "\\\\").replace('"', '\\"').replace("<", "\\3c ").replace("&", "\\26 ")
     return '"' + s + '"'
 
 
@@ -97,7 +129,7 @@ def build_markdown(meta, body_md, template):
     import markdown
 
     md = markdown.Markdown(
-        extensions=["tables", "fenced_code", "sane_lists", "attr_list", "toc", "footnotes"],
+        extensions=["tables", "fenced_code", "sane_lists", "toc", "footnotes", _safe_markdown_extension()],
         extension_configs={"toc": {"toc_depth": "1-2"}},
     )
     body = md.convert(body_md)
@@ -140,25 +172,49 @@ def _first_heading(md_text):
     return m.group(1).strip() if m else None
 
 
+def _num(v, name):
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        sys.exit(f"ERROR: invoice field '{name}' must be a number")
+    if n != n or n in (float("inf"), float("-inf")):
+        sys.exit(f"ERROR: invoice field '{name}' must be a finite number")
+    return n
+
+
+def _obj(v, name):
+    if v is None:
+        return {}
+    if not isinstance(v, dict):
+        sys.exit(f"ERROR: invoice field '{name}' must be an object")
+    return v
+
+
 def build_invoice(data):
-    cur = data.get("currency", "")
+    if not isinstance(data, dict):
+        sys.exit("ERROR: invoice JSON must be an object")
+    cur = str(data.get("currency", ""))
 
     def money(v):
-        return f"{cur} {v:,.2f}".strip()
+        return esc(f"{cur} {v:,.2f}".strip())
 
+    items = data.get("items", [])
+    if not isinstance(items, list) or len(items) > MAX_ITEMS:
+        sys.exit(f"ERROR: 'items' must be a list of at most {MAX_ITEMS} entries")
     rows, sub = [], 0.0
-    for i, it in enumerate(data.get("items", []), 1):
-        q = float(it.get("qty", 1))
-        p = float(it.get("price", 0))
+    for i, it in enumerate(items, 1):
+        it = _obj(it, f"items[{i}]")
+        q = _num(it.get("qty", 1), f"items[{i}].qty")
+        p = _num(it.get("price", 0), f"items[{i}].price")
         amt = q * p
         sub += amt
         rows.append(
             f"<tr><td>{i}</td><td>{esc(it.get('desc', ''))}</td><td class='r'>{q:g}</td>"
             f"<td class='r'>{money(p)}</td><td class='r'>{money(amt)}</td></tr>"
         )
-    disc = float(data.get("discount", 0))
+    disc = _num(data.get("discount", 0), "discount")
     taxable = sub - disc
-    rate = float(data.get("tax_percent", 0))
+    rate = _num(data.get("tax_percent", 0), "tax_percent")
     tax = taxable * rate / 100
     total = taxable + tax
 
@@ -169,7 +225,7 @@ def build_invoice(data):
         tot.append(f"<tr><td>Tax ({rate:g}%)</td><td class='r'>{money(tax)}</td></tr>")
     tot.append(f"<tr class='grand'><td>Total due</td><td class='r'>{money(total)}</td></tr>")
 
-    frm, to = data.get("from", {}), data.get("to", {})
+    frm, to = _obj(data.get("from"), "from"), _obj(data.get("to"), "to")
     meta_rows = [("Invoice no.", data.get("number", "")), ("Issued", data.get("date", today()))]
     if data.get("due"):
         meta_rows.append(("Due", data["due"]))
@@ -230,7 +286,9 @@ def make_fetcher(base_dir):
             return
         if url.startswith("file:"):
             path = url_to_path(url)
-            if any(path == r or r in path.parents for r in roots):
+            if path.suffix.lower() not in ALLOWED_RESOURCE_EXT:
+                raise ValueError("blocked: only image, font and stylesheet files are allowed")
+            if any(r in path.parents for r in roots):
                 return
             raise ValueError("blocked: file outside the input folder")
         raise ValueError("blocked: remote resources are not allowed")
@@ -257,8 +315,9 @@ def render(html_text, out, base_dir):
     try:
         from weasyprint import HTML
     except (ImportError, OSError):
-        sys.exit("ERROR: WeasyPrint is not available. Ask the user to install requirements.txt "
-                 "(on Windows WeasyPrint also needs its GTK runtime). Do not install it yourself.")
+        sys.exit("ERROR: WeasyPrint is not available. Ask the user to run: pip install -r requirements.txt "
+                 "(from the pdf-pro folder; on Windows WeasyPrint also needs its GTK runtime). "
+                 "Do not install it yourself.")
     doc = HTML(string=html_text, base_url=str(base_dir), url_fetcher=make_fetcher(base_dir)).render()
     try:
         doc.write_pdf(str(out), optimize_images=True, jpeg_quality=85)
@@ -288,11 +347,19 @@ def main():
         sys.exit("ERROR: output must end with .pdf")
     if out.exists() and out.read_bytes()[:4] != b"%PDF":
         sys.exit("ERROR: refusing to overwrite a file that is not a PDF")
-    text = src.read_text(encoding="utf-8")
+    try:
+        text = src.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        sys.exit("ERROR: input must be UTF-8 text")
 
     if src.suffix.lower() == ".json":
-        data = json.loads(text)
-        meta, template = {"author": data.get("from", {}).get("name", "")}, "invoice"
+        try:
+            data = json.loads(text)
+        except (json.JSONDecodeError, RecursionError) as e:
+            sys.exit(f"ERROR: invalid JSON: {e}")
+        if not isinstance(data, dict):
+            sys.exit("ERROR: invoice JSON must be an object")
+        meta, template = {"author": str(_obj(data.get("from"), "from").get("name", ""))}, "invoice"
         accent = safe_accent(a.accent or data.get("accent"))
         title, body = build_invoice(data)
         size = PAGES.get(str(data.get("page", "a4")).lower(), "A4")
@@ -308,7 +375,10 @@ def main():
     css_extra = page_css(meta, title, size, template) if template != "invoice" else f"@page {{ size: {size}; }}"
     html_text = assemble(title, body, css_extra, template, accent, meta)
     if a.keep_html:
-        out.with_suffix(".html").write_text(html_text, encoding="utf-8")
+        html_out = out.with_suffix(".html")
+        if html_out.exists():
+            sys.exit(f"ERROR: refusing to overwrite existing {html_out}")
+        html_out.write_text(html_text, encoding="utf-8")
 
     out.parent.mkdir(parents=True, exist_ok=True)
     pages = render(html_text, out, src.resolve().parent)
