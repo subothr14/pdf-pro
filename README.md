@@ -7,9 +7,9 @@ Templates: report (cover, contents, page-per-section), proposal, letter, invoice
 
 ## Requirements
 - Python 3.11 or newer
-- `pip install -r requirements.txt` (WeasyPrint and Markdown, versions pinned)
-- Windows only: WeasyPrint also needs its GTK runtime. See the WeasyPrint install docs.
-- Check it works: `python -c "import weasyprint; print(weasyprint.__version__)"`
+- One command installs everything: `python scripts/setup.py` (WeasyPrint and Markdown, pinned versions from `requirements.txt`, nothing else). Agents run it automatically if WeasyPrint is missing.
+- Check only: `python scripts/setup.py --check`
+- System libraries: Windows needs the GTK3 runtime, macOS `brew install pango`, Linux `sudo apt install libpango-1.0-0 libpangoft2-1.0-0`. `setup.py` prints the right line if they are missing.
 
 ## Install the skill
 Copy the `pdf-pro` folder into your agent's global skills folder so the result is `<skills folder>/pdf-pro/SKILL.md`.
