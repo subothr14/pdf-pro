@@ -1,0 +1,15 @@
+{
+  "from": {"name": "Example Co", "address": "City, Country\nhello@example.com"},
+  "to": {"name": "Client Name", "address": "12 Example Road\nSample City"},
+  "number": "INV-2026-014",
+  "date": "15 December 2026",
+  "due": "29 December 2026",
+  "currency": "LKR",
+  "items": [
+    {"desc": "Website design and development", "qty": 1, "price": 150000},
+    {"desc": "Hosting (12 months)", "qty": 12, "price": 2500}
+  ],
+  "tax_percent": 0,
+  "payment": "Bank: Example Bank\nAccount name: Example Co\nAccount no: 000000000",
+  "notes": "Thank you for your business."
+}
