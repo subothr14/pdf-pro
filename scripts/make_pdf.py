@@ -315,9 +315,9 @@ def render(html_text, out, base_dir):
     try:
         from weasyprint import HTML
     except (ImportError, OSError):
-        sys.exit("ERROR: WeasyPrint is not available. Ask the user to run: pip install -r requirements.txt "
-                 "(from the pdf-pro folder; on Windows WeasyPrint also needs its GTK runtime). "
-                 "Do not install it yourself.")
+        sys.exit("ERROR: WeasyPrint is not available. Run: python " + str(HERE / "setup.py") +
+                 "  (installs only the pinned requirements.txt; on Windows it also needs the GTK runtime), "
+                 "then rerun.")
     doc = HTML(string=html_text, base_url=str(base_dir), url_fetcher=make_fetcher(base_dir)).render()
     try:
         doc.write_pdf(str(out), optimize_images=True, jpeg_quality=85)
