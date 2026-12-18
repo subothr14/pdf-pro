@@ -1,0 +1,14 @@
+{
+  "name": "pdf-pro",
+  "owner": { "name": "Suboth Ragunathan", "email": "suboth@setabyte.com" },
+  "description": "Professional, print-ready PDFs from Markdown or invoice JSON.",
+  "plugins": [
+    {
+      "name": "pdf-pro",
+      "source": "./",
+      "description": "Create reports, proposals, letters and invoices as PDFs with one script call and very few tokens.",
+      "version": "1.1.0",
+      "category": "productivity"
+    }
+  ]
+}

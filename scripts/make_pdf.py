@@ -8,12 +8,59 @@ import argparse
 import datetime
 import html
 import json
+import os
 import re
+import subprocess
 import sys
 import urllib.parse
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+
+
+def venv_dir():
+    """pdf-pro's private Python environment, created by setup.py."""
+    if os.environ.get("PDF_PRO_VENV"):
+        return Path(os.environ["PDF_PRO_VENV"])
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return base / "pdf-pro" / "venv"
+
+
+def venv_python():
+    py = venv_dir() / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    return py if py.is_file() else None
+
+
+def prepare_libraries():
+    """Let WeasyPrint find Pango where setup.py puts it, without PATH changes."""
+    if os.name == "nt" and not os.environ.get("WEASYPRINT_DLL_DIRECTORIES"):
+        roots = [os.environ.get("PDF_PRO_MSYS2"), r"C:\msys64"]
+        dirs = [str(Path(r) / sub / "bin") for r in roots if r for sub in ("ucrt64", "mingw64")]
+        dirs.append(r"C:\Program Files\GTK3-Runtime Win64\bin")
+        os.environ["WEASYPRINT_DLL_DIRECTORIES"] = ";".join(d for d in dirs if os.path.isdir(d))
+    elif sys.platform == "darwin":
+        current = os.environ.get("DYLD_FALLBACK_LIBRARY_PATH")
+        parts = current.split(":") if current else [str(Path.home() / "lib"), "/usr/local/lib", "/lib", "/usr/lib"]
+        extra = [d for d in ("/opt/homebrew/lib", "/opt/local/lib") if os.path.isdir(d) and d not in parts]
+        os.environ["DYLD_FALLBACK_LIBRARY_PATH"] = ":".join(extra + parts)
+
+
+def run_in_private_env():
+    """Re-run this script with pdf-pro's private Python when it exists and this is not it."""
+    py = venv_python()
+    if py is None or os.environ.get("PDF_PRO_CHILD") == "1":
+        return
+    try:
+        if Path(sys.prefix).resolve() == py.parent.parent.resolve():
+            return
+        code = subprocess.call([str(py), str(Path(__file__).resolve()), *sys.argv[1:]],
+                               env=dict(os.environ, PDF_PRO_CHILD="1"))
+    except OSError:
+        return
+    sys.exit(code)
 CSS_FILE = HERE.parent / "assets" / "base.css"
 DEFAULT_ACCENT = "#1f3a5f"
 PAGES = {"a4": "A4", "letter": "Letter"}
@@ -316,8 +363,7 @@ def render(html_text, out, base_dir):
         from weasyprint import HTML
     except (ImportError, OSError):
         sys.exit("ERROR: WeasyPrint is not available. Run: python " + str(HERE / "setup.py") +
-                 "  (installs only the pinned requirements.txt; on Windows it also needs the GTK runtime), "
-                 "then rerun.")
+                 "  (sets up pdf-pro's private environment with the pinned requirements.txt), then rerun.")
     doc = HTML(string=html_text, base_url=str(base_dir), url_fetcher=make_fetcher(base_dir)).render()
     try:
         doc.write_pdf(str(out), optimize_images=True, jpeg_quality=85)
@@ -327,6 +373,12 @@ def render(html_text, out, base_dir):
 
 
 def main():
+    run_in_private_env()
+    prepare_libraries()
+    try:
+        sys.stdout.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
     ap = argparse.ArgumentParser()
     ap.add_argument("input")
     ap.add_argument("-o", "--out")
