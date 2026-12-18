@@ -5,39 +5,30 @@ with one command and very few tokens. The agent writes content only; the script 
 
 Templates: report (cover, contents, page-per-section), proposal, letter, invoice.
 
-## Requirements
-- Python 3.11 or newer
-- One command installs everything: `python scripts/setup.py` (WeasyPrint and Markdown, pinned versions from `requirements.txt`, nothing else). Agents run it automatically if WeasyPrint is missing.
-- Check only: `python scripts/setup.py --check`
-- System libraries: Windows needs the GTK3 runtime, macOS `brew install pango`, Linux `sudo apt install libpango-1.0-0 libpangoft2-1.0-0`. `setup.py` prints the right line if they are missing.
+## Install (one command)
 
-## Install the skill
-Copy the `pdf-pro` folder into your agent's global skills folder so the result is `<skills folder>/pdf-pro/SKILL.md`.
+macOS / Linux:
+```
+curl -fsSL https://pdf-pro.setabyte.com/install.sh | bash
+```
+Windows (PowerShell):
+```
+irm https://pdf-pro.setabyte.com/install.ps1 | iex
+```
+That is all. The installer:
+1. Copies pdf-pro into every agent it finds: `~/.agents/skills` (Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Windsurf and 40+ more), `~/.claude/skills` (Claude Code), `~/.gemini/config/skills` (Antigravity), and updates older copies.
+2. Runs `scripts/setup.py`: a private Python environment with the pinned `requirements.txt` (your other packages are not touched).
+3. If WeasyPrint's text engine (Pango) is missing, asks once and installs it: Homebrew on macOS, apt/dnf/pacman on Linux, MSYS2 on Windows (no admin rights).
+4. Builds a test PDF. Restart your agent and ask: "Use pdf-pro to make a report."
 
-| Agent | Global skills folder |
-|---|---|
-| Claude Code | `~/.claude/skills/` |
-| Codex | `~/.agents/skills/` |
-| Cursor | `~/.cursor/skills/` |
-| Gemini CLI | `~/.gemini/skills/` |
-| GitHub Copilot | `~/.copilot/skills/` |
-| Antigravity | `~/.gemini/antigravity/skills/` |
+Run the same command again to update. Needs Python 3.11+. Without the network-piped command: clone the repo and run `bash install.sh` or `.\install.ps1`. GitHub fallback URLs: `https://raw.githubusercontent.com/subothr14/pdf-pro/main/install.sh` and `.../install.ps1`.
 
-Windows PowerShell example (Cursor):
-```
-mkdir $HOME\.cursor\skills -Force
-Copy-Item .\pdf-pro $HOME\.cursor\skills\pdf-pro -Recurse
-```
-macOS / Linux example (Claude Code):
-```
-mkdir -p ~/.claude/skills && cp -r pdf-pro ~/.claude/skills/
-```
-Restart the agent afterwards. For one project only, use that project's skills folder instead (for example `.claude/skills/`).
+Other ways:
+- Skills CLI (any agent): `npx skills add subothr14/pdf-pro -g` then, once, `python <skill folder>/scripts/setup.py`.
+- Claude Code plugin: `/plugin marketplace add subothr14/pdf-pro` then `/plugin install pdf-pro@pdf-pro`.
+- Manual: copy this folder to `<skills folder>/pdf-pro` and run `python scripts/setup.py`.
 
-Or, once the repo is public on GitHub, with the skills CLI:
-```
-npx skills add <github-user>/<repo> -a claude-code
-```
+Check: `python scripts/setup.py --check`. Uninstall: delete the `pdf-pro` skill folders above and the private environment (`%LOCALAPPDATA%\pdf-pro` on Windows, `~/.local/share/pdf-pro` elsewhere); `C:\msys64` too if pdf-pro installed it (it holds a `.pdf-pro-installed` file).
 
 ## Use it with an agent
 Ask in plain language and name the skill if the agent does not pick it up:
@@ -83,13 +74,13 @@ page: A4                # A4 | Letter
 - Images must sit next to the Markdown file (or below it). Remote images are blocked.
 
 ## Troubleshooting
-- `WeasyPrint is not available`: run `pip install -r requirements.txt`. On Windows, install the GTK runtime too.
+- `WeasyPrint is not available` or Pango missing: run `python scripts/setup.py --system`.
 - `blocked: ...` or a missing image: use a local image path, in the same folder as your Markdown file.
 - The agent can't find the script: it should run `<skill folder>/scripts/make_pdf.py`. Check that the folder is named `pdf-pro` and holds `SKILL.md` directly.
 - Fonts look different: the CSS uses Inter if installed, otherwise Segoe UI, Helvetica Neue or Arial.
 
 ## Security
-Offline by default: no network requests, no external programs, no data collected.
+Making PDFs is offline: no network requests, no data collected. Only installing touches the network (see SECURITY.md).
 Images and fonts load only from the input file's folder or `data:` URIs; remote URLs and other files are blocked.
 Active HTML tags are stripped, inputs and outputs are validated, and dependencies are pinned.
 Details and how to report a problem: [SECURITY.md](SECURITY.md). Treat Markdown from untrusted sources as untrusted input.
